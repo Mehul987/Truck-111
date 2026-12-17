@@ -1,0 +1,6 @@
+{
+  "name": "TruckKhata",
+  "description": "Fleet, trip, diesel, khata ledger, bilty/LR, and accounting management for Indian transport businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

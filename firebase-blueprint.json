@@ -1,0 +1,794 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, language preference, and active business selection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "mobile": { "type": "string" },
+        "language": { "type": "string", "enum": ["EN", "HI", "GU"] },
+        "activeBusinessId": { "type": "string" },
+        "pinCode": { "type": "string" },
+        "largeText": { "type": "boolean" },
+        "activeMode": { "type": "string", "enum": ["OWNER", "MANAGER", "ACCOUNTANT", "DRIVER"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "name", "language", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Transport business profile supporting multi-business ownership.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "businessType": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "gstin": { "type": "string" },
+        "pan": { "type": "string" },
+        "address": { "type": "string" },
+        "biltyPrefix": { "type": "string" },
+        "nextLrNumber": { "type": "integer" },
+        "fyStartMonth": { "type": "integer" },
+        "commissionAsDeduction": { "type": "boolean" },
+        "hideFreightFromDriver": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "biltyPrefix", "archived", "createdAt", "updatedAt"]
+    },
+    "Truck": {
+      "title": "Truck",
+      "description": "Truck master record with EMI, odometer, mileage benchmark, and status.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "regNo": { "type": "string" },
+        "nickname": { "type": "string" },
+        "make": { "type": "string" },
+        "model": { "type": "string" },
+        "year": { "type": "integer" },
+        "bodyType": { "type": "string" },
+        "capacityMt": { "type": "number" },
+        "axles": { "type": "integer" },
+        "fuelType": { "type": "string" },
+        "ownership": { "type": "string" },
+        "purchaseDate": { "type": "string" },
+        "purchasePricePaise": { "type": "integer" },
+        "emiAmountPaise": { "type": "integer" },
+        "emiDay": { "type": "integer" },
+        "financer": { "type": "string" },
+        "openingOdometer": { "type": "integer" },
+        "currentOdometer": { "type": "integer" },
+        "benchmarkMileage": { "type": "number" },
+        "tankCapacityLiters": { "type": "integer" },
+        "fastagId": { "type": "string" },
+        "gpsDeviceId": { "type": "string" },
+        "defaultDriverId": { "type": "string" },
+        "status": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "regNo", "bodyType", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Driver master with licence expiry, pay structure, and advance baseline.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "mobile": { "type": "string" },
+        "altMobile": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "dob": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "aadhaarLast4": { "type": "string" },
+        "emergencyContactName": { "type": "string" },
+        "emergencyContactPhone": { "type": "string" },
+        "licenceNo": { "type": "string" },
+        "licenceClass": { "type": "string" },
+        "licenceExpiry": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "payType": { "type": "string" },
+        "payRatePaise": { "type": "integer" },
+        "battaPerDayPaise": { "type": "integer" },
+        "openingAdvancePaise": { "type": "integer" },
+        "bankUpi": { "type": "string" },
+        "assignedTruckId": { "type": "string" },
+        "status": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "mobile", "licenceNo", "payType", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer/party master for freight billing and ageing ledger.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "company": { "type": "string" },
+        "customerType": { "type": "string" },
+        "mobile": { "type": "string" },
+        "altContact": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "gstin": { "type": "string" },
+        "pan": { "type": "string" },
+        "creditDays": { "type": "integer" },
+        "creditLimitPaise": { "type": "integer" },
+        "openingBalancePaise": { "type": "integer" },
+        "openingBalanceOwedByCustomer": { "type": "boolean" },
+        "defaultRateNotes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "mobile", "archived", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Fuel pump, garage, tyre shop, or commission agent supplier.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "gstin": { "type": "string" },
+        "creditDays": { "type": "integer" },
+        "openingBalancePaise": { "type": "integer" },
+        "bankUpi": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "category", "archived", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Load enquiry / booking before conversion into a Trip.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "customerId": { "type": "string" },
+        "fromPlace": { "type": "string" },
+        "toPlace": { "type": "string" },
+        "material": { "type": "string" },
+        "weightMt": { "type": "number" },
+        "truckType": { "type": "string" },
+        "pickupDate": { "type": "string" },
+        "quotedFreightPaise": { "type": "integer" },
+        "status": { "type": "string" },
+        "convertedTripId": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "customerId", "fromPlace", "toPlace", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "Trip execution record from Booked to Running, Delivered, and Closed.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "tripNo": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "truckId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "helperName": { "type": "string" },
+        "fromPlace": { "type": "string" },
+        "toPlace": { "type": "string" },
+        "stops": { "type": "array" },
+        "distanceKm": { "type": "integer" },
+        "startDate": { "type": "string" },
+        "expectedDeliveryDate": { "type": "string" },
+        "deliveredAtMillis": { "type": "integer" },
+        "closedAtMillis": { "type": "integer" },
+        "startOdometer": { "type": "integer" },
+        "endOdometer": { "type": "integer" },
+        "material": { "type": "string" },
+        "weightMt": { "type": "number" },
+        "packages": { "type": "integer" },
+        "loadingPoint": { "type": "string" },
+        "unloadingPoint": { "type": "string" },
+        "consignorName": { "type": "string" },
+        "consignorPhone": { "type": "string" },
+        "consigneeName": { "type": "string" },
+        "consigneePhone": { "type": "string" },
+        "ewayBillNo": { "type": "string" },
+        "goodsValuePaise": { "type": "integer" },
+        "loadingPhotoUri": { "type": "string" },
+        "freightType": { "type": "string" },
+        "freightRatePaise": { "type": "integer" },
+        "freightQty": { "type": "number" },
+        "freightAmountPaise": { "type": "integer" },
+        "loadingChargePaise": { "type": "integer" },
+        "unloadingChargePaise": { "type": "integer" },
+        "detentionChargePaise": { "type": "integer" },
+        "otherChargePaise": { "type": "integer" },
+        "commissionType": { "type": "string" },
+        "commissionValue": { "type": "number" },
+        "agentId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "customerAdvancePaise": { "type": "integer" },
+        "driverCashGivenPaise": { "type": "integer" },
+        "driverBattaPerDayPaise": { "type": "integer" },
+        "tdsPercent": { "type": "number" },
+        "shortageQty": { "type": "number" },
+        "shortagePaise": { "type": "integer" },
+        "damageQty": { "type": "number" },
+        "damagePaise": { "type": "integer" },
+        "detentionDays": { "type": "integer" },
+        "podUri": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "receiverPhone": { "type": "string" },
+        "closingRemarks": { "type": "string" },
+        "status": { "type": "string" },
+        "currentStage": { "type": "string" },
+        "delayed": { "type": "boolean" },
+        "parentTripId": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "tripNo", "customerId", "truckId", "driverId", "fromPlace", "toPlace", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "FuelEntry": {
+      "title": "FuelEntry",
+      "description": "Diesel fill-up entry with mileage tracking and driver approval status.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "truckId": { "type": "string" },
+        "tripId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "fuelDate": { "type": "string" },
+        "litres": { "type": "number" },
+        "ratePaise": { "type": "integer" },
+        "amountPaise": { "type": "integer" },
+        "odometer": { "type": "integer" },
+        "fullTank": { "type": "boolean" },
+        "paymentMode": { "type": "string" },
+        "paidBy": { "type": "string" },
+        "slipUri": { "type": "string" },
+        "approvalStatus": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "mileageCalc": { "type": "number" },
+        "enteredByRole": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "truckId", "fuelDate", "approvalStatus", "archived", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Single source of truth for trip, truck, and business expenses.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "scope": { "type": "string" },
+        "category": { "type": "string" },
+        "truckId": { "type": "string" },
+        "tripId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "expDate": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "paymentMode": { "type": "string" },
+        "paidBy": { "type": "string" },
+        "billUri": { "type": "string" },
+        "source": { "type": "string" },
+        "sourceRefId": { "type": "string" },
+        "fastagTxnId": { "type": "string" },
+        "approvalStatus": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "enteredByRole": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "scope", "category", "expDate", "approvalStatus", "archived", "createdAt", "updatedAt"]
+    },
+    "MaintenanceRecord": {
+      "title": "MaintenanceRecord",
+      "description": "Truck service, repair, parts, and workshop downtime record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "truckId": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "serviceDate": { "type": "string" },
+        "odometer": { "type": "integer" },
+        "supplierId": { "type": "string" },
+        "partsSummary": { "type": "string" },
+        "partsAmountPaise": { "type": "integer" },
+        "labourAmountPaise": { "type": "integer" },
+        "totalAmountPaise": { "type": "integer" },
+        "paymentStatus": { "type": "string" },
+        "billUri": { "type": "string" },
+        "nextDueKm": { "type": "integer" },
+        "nextDueDate": { "type": "string" },
+        "inWorkshop": { "type": "boolean" },
+        "workshopFrom": { "type": "string" },
+        "workshopTo": { "type": "string" },
+        "expenseId": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "truckId", "serviceType", "serviceDate", "archived", "createdAt", "updatedAt"]
+    },
+    "TyreRecord": {
+      "title": "TyreRecord",
+      "description": "Per-truck tyre position, serial, retread count, and cost/km tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "truckId": { "type": "string" },
+        "serialNo": { "type": "string" },
+        "brand": { "type": "string" },
+        "size": { "type": "string" },
+        "conditionType": { "type": "string" },
+        "position": { "type": "string" },
+        "fittedDate": { "type": "string" },
+        "fittedOdometer": { "type": "integer" },
+        "costPaise": { "type": "integer" },
+        "retreadCount": { "type": "integer" },
+        "supplierId": { "type": "string" },
+        "status": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "truckId", "serialNo", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "ServiceSchedule": {
+      "title": "ServiceSchedule",
+      "description": "Recurring preventive maintenance intervals by km or days.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "truckId": { "type": "string" },
+        "item": { "type": "string" },
+        "intervalKm": { "type": "integer" },
+        "intervalDays": { "type": "integer" },
+        "lastDoneKm": { "type": "integer" },
+        "lastDoneDate": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "truckId", "item", "archived", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Single source of truth for money in/out with bounded trip/bill allocations.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "direction": { "type": "string" },
+        "partyType": { "type": "string" },
+        "partyId": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "payDate": { "type": "string" },
+        "mode": { "type": "string" },
+        "reference": { "type": "string" },
+        "accountId": { "type": "string" },
+        "tdsPaise": { "type": "integer" },
+        "otherDeductionPaise": { "type": "integer" },
+        "deductionReason": { "type": "string" },
+        "chequeStatus": { "type": "string" },
+        "bounceChargePaise": { "type": "integer" },
+        "allocations": { "type": "array" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "direction", "partyType", "partyId", "payDate", "mode", "archived", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Customer freight invoice with GST options and linked trips.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "invoiceNo": { "type": "string" },
+        "customerId": { "type": "string" },
+        "invoiceDate": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "tripIds": { "type": "array" },
+        "subtotalPaise": { "type": "integer" },
+        "gstPercent": { "type": "integer" },
+        "gstAmountPaise": { "type": "integer" },
+        "totalPaise": { "type": "integer" },
+        "rcm": { "type": "boolean" },
+        "terms": { "type": "string" },
+        "status": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "invoiceNo", "customerId", "invoiceDate", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "Bilty": {
+      "title": "Bilty",
+      "description": "Lorry Receipt (LR / Bilty) linked to a trip with unique sequential LR number.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "tripId": { "type": "string" },
+        "lrNo": { "type": "string" },
+        "lrDate": { "type": "string" },
+        "freightTerms": { "type": "string" },
+        "gstPayer": { "type": "string" },
+        "insuranceDetails": { "type": "string" },
+        "consignorName": { "type": "string" },
+        "consigneeName": { "type": "string" },
+        "fromPlace": { "type": "string" },
+        "toPlace": { "type": "string" },
+        "material": { "type": "string" },
+        "weightMt": { "type": "number" },
+        "packages": { "type": "integer" },
+        "freightAmountPaise": { "type": "integer" },
+        "trackingToken": { "type": "string" },
+        "remarks": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "tripId", "lrNo", "lrDate", "archived", "createdAt", "updatedAt"]
+    },
+    "DriverLedgerEntry": {
+      "title": "DriverLedgerEntry",
+      "description": "Driver advance, trip cash wallet, batta, recovery, fine, and salary ledger.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "driverId": { "type": "string" },
+        "entryDate": { "type": "string" },
+        "entryType": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "tripId": { "type": "string" },
+        "paymentId": { "type": "string" },
+        "recoveryPlan": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "driverId", "entryDate", "entryType", "archived", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily driver and staff attendance status.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "personType": { "type": "string" },
+        "personId": { "type": "string" },
+        "attDate": { "type": "string" },
+        "status": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "personType", "personId", "attDate", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "SalaryRecord": {
+      "title": "SalaryRecord",
+      "description": "Monthly payroll slip and advance recovery record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "personType": { "type": "string" },
+        "personId": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "grossPaise": { "type": "integer" },
+        "battaPaise": { "type": "integer" },
+        "bonusPaise": { "type": "integer" },
+        "deductionsPaise": { "type": "integer" },
+        "advanceRecoveryPaise": { "type": "integer" },
+        "netPayablePaise": { "type": "integer" },
+        "paidAmountPaise": { "type": "integer" },
+        "status": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "personType", "personId", "monthKey", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "BankAccount": {
+      "title": "BankAccount",
+      "description": "Cash in hand and business bank accounts.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "accountType": { "type": "string" },
+        "bankName": { "type": "string" },
+        "openingBalancePaise": { "type": "integer" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "accountType", "archived", "createdAt", "updatedAt"]
+    },
+    "AccountEntry": {
+      "title": "AccountEntry",
+      "description": "Cashbook and bank statement entry derived from payments, expenses, or transfers.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "accountId": { "type": "string" },
+        "entryDate": { "type": "string" },
+        "direction": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "category": { "type": "string" },
+        "partyName": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "sourceId": { "type": "string" },
+        "transfer": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "accountId", "entryDate", "direction", "archived", "createdAt", "updatedAt"]
+    },
+    "ComplianceDocument": {
+      "title": "ComplianceDocument",
+      "description": "Truck, driver, business, or trip compliance documents with expiry reminders.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "ownerType": { "type": "string" },
+        "ownerRefId": { "type": "string" },
+        "docType": { "type": "string" },
+        "docNo": { "type": "string" },
+        "issueDate": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "fileUri": { "type": "string" },
+        "version": { "type": "integer" },
+        "renewalCostPaise": { "type": "integer" },
+        "reminderDays": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "ownerType", "ownerRefId", "docType", "expiryDate", "archived", "createdAt", "updatedAt"]
+    },
+    "Challan": {
+      "title": "Challan",
+      "description": "RTO and traffic challan / fine tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "truckId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "challanNo": { "type": "string" },
+        "challanDate": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "status": { "type": "string" },
+        "borneBy": { "type": "string" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "truckId", "challanNo", "challanDate", "status", "archived", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Staff user access and role permissions.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "mobile": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "permissionsJson": { "type": "string" },
+        "truckAccessJson": { "type": "string" },
+        "active": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "mobile", "role", "active", "archived", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable activity audit trail for edits and approvals.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "entity": { "type": "string" },
+        "entityId": { "type": "string" },
+        "action": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "actorUid", "entity", "entityId", "action", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notifications for expiries, overdue payments, and approvals.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "notifType": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "refType": { "type": "string" },
+        "refId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "notifType", "title", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and active business selection."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Transport business master owned by ownerUid and shared with memberUids."
+    },
+    "/businesses/{businessId}/trucks/{truckId}": {
+      "schema": { "$ref": "#/entities/Truck" },
+      "description": "Trucks belonging to the business."
+    },
+    "/businesses/{businessId}/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Drivers belonging to the business."
+    },
+    "/businesses/{businessId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customers / parties belonging to the business."
+    },
+    "/businesses/{businessId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Fuel pumps, garages, tyre shops, and agents."
+    },
+    "/businesses/{businessId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Load enquiries and confirmed bookings."
+    },
+    "/businesses/{businessId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Trips belonging to the business."
+    },
+    "/businesses/{businessId}/fuel_entries/{fuelId}": {
+      "schema": { "$ref": "#/entities/FuelEntry" },
+      "description": "Diesel fill-up records."
+    },
+    "/businesses/{businessId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Trip, truck, and business expenses."
+    },
+    "/businesses/{businessId}/maintenance/{maintId}": {
+      "schema": { "$ref": "#/entities/MaintenanceRecord" },
+      "description": "Maintenance and repair records."
+    },
+    "/businesses/{businessId}/tyres/{tyreId}": {
+      "schema": { "$ref": "#/entities/TyreRecord" },
+      "description": "Tyre inventory and per-truck fittings."
+    },
+    "/businesses/{businessId}/service_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ServiceSchedule" },
+      "description": "Preventive maintenance schedules."
+    },
+    "/businesses/{businessId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Payments received/paid and allocations."
+    },
+    "/businesses/{businessId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Customer GST and non-GST invoices."
+    },
+    "/businesses/{businessId}/bilties/{biltyId}": {
+      "schema": { "$ref": "#/entities/Bilty" },
+      "description": "Bilty / Lorry Receipts."
+    },
+    "/businesses/{businessId}/driver_ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/DriverLedgerEntry" },
+      "description": "Driver advance, batta, recovery, and salary ledger."
+    },
+    "/businesses/{businessId}/attendance/{attId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Driver and staff attendance."
+    },
+    "/businesses/{businessId}/salaries/{salaryId}": {
+      "schema": { "$ref": "#/entities/SalaryRecord" },
+      "description": "Monthly payroll records."
+    },
+    "/businesses/{businessId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/BankAccount" },
+      "description": "Cash and bank accounts."
+    },
+    "/businesses/{businessId}/account_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/AccountEntry" },
+      "description": "Cashbook and bank statement entries."
+    },
+    "/businesses/{businessId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/ComplianceDocument" },
+      "description": "Compliance documents and expiry vault."
+    },
+    "/businesses/{businessId}/challans/{challanId}": {
+      "schema": { "$ref": "#/entities/Challan" },
+      "description": "Traffic and RTO challans."
+    },
+    "/businesses/{businessId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts and permissions."
+    },
+    "/businesses/{businessId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit log entries."
+    },
+    "/businesses/{businessId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "In-app notifications."
+    }
+  }
+}

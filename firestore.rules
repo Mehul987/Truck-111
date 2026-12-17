@@ -1,0 +1,805 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptInt(data, key, minVal) {
+      return !(key in data) || data[key] == null || (data[key] is int && data[key] >= minVal);
+    }
+
+    function isOptNum(data, key, minVal) {
+      return !(key in data) || data[key] == null || ((data[key] is int || data[key] is float) && data[key] >= minVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function hasValidTimestamps(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function hasValidMembership(data) {
+      return isValidStr(data.ownerUid, 1, 128) &&
+             data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 20 &&
+             request.auth.uid in data.memberUids &&
+             data.archived is bool &&
+             hasValidTimestamps(data);
+    }
+
+    function isMember(data) {
+      return isSignedIn() &&
+             request.auth.uid in data.memberUids;
+    }
+
+    function parentBusinessExists(businessId) {
+      return existsAfter(/databases/$(database)/documents/businesses/$(businessId)) ||
+             exists(/databases/$(database)/documents/businesses/$(businessId));
+    }
+
+    function immutableBasePreserved() {
+      return incoming().ownerUid == existing().ownerUid &&
+             incoming().createdAt == existing().createdAt;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.uid == userId &&
+             isValidStr(data.name, 1, 120) &&
+             data.language in ['EN', 'HI', 'GU'] &&
+             isOptStr(data, 'email', 200) &&
+             isOptStr(data, 'mobile', 20) &&
+             isOptStr(data, 'activeBusinessId', 128) &&
+             isOptStr(data, 'pinCode', 12) &&
+             isOptBool(data, 'largeText') &&
+             (!( 'activeMode' in data) || data.activeMode in ['OWNER', 'MANAGER', 'ACCOUNTANT', 'DRIVER']) &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidBusiness(data) {
+      return isValidStr(data.ownerUid, 1, 128) &&
+             data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 20 &&
+             data.ownerUid in data.memberUids &&
+             isValidStr(data.name, 2, 120) &&
+             isValidStr(data.biltyPrefix, 1, 12) &&
+             data.archived is bool &&
+             isOptStr(data, 'businessType', 60) &&
+             isOptStr(data, 'city', 80) &&
+             isOptStr(data, 'state', 80) &&
+             isOptStr(data, 'gstin', 20) &&
+             isOptStr(data, 'pan', 20) &&
+             isOptStr(data, 'address', 300) &&
+             isOptInt(data, 'nextLrNumber', 1) &&
+             isOptInt(data, 'fyStartMonth', 1) &&
+             isOptBool(data, 'commissionAsDeduction') &&
+             isOptBool(data, 'hideFreightFromDriver') &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidTruck(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.regNo, 4, 24) &&
+             isValidStr(data.bodyType, 1, 40) &&
+             data.status in ['ON_TRIP', 'AVAILABLE', 'IN_WORKSHOP', 'BOOKED', 'INACTIVE'] &&
+             isOptStr(data, 'nickname', 60) &&
+             isOptStr(data, 'make', 60) &&
+             isOptStr(data, 'model', 60) &&
+             isOptInt(data, 'year', 1970) &&
+             isOptNum(data, 'capacityMt', 0) &&
+             isOptInt(data, 'axles', 0) &&
+             isOptStr(data, 'fuelType', 30) &&
+             isOptStr(data, 'ownership', 30) &&
+             isOptStr(data, 'purchaseDate', 20) &&
+             isOptInt(data, 'purchasePricePaise', 0) &&
+             isOptInt(data, 'emiAmountPaise', 0) &&
+             isOptInt(data, 'emiDay', 1) &&
+             isOptStr(data, 'financer', 120) &&
+             isOptInt(data, 'openingOdometer', 0) &&
+             isOptInt(data, 'currentOdometer', 0) &&
+             isOptNum(data, 'benchmarkMileage', 0) &&
+             isOptInt(data, 'tankCapacityLiters', 0) &&
+             isOptStr(data, 'fastagId', 60) &&
+             isOptStr(data, 'gpsDeviceId', 60) &&
+             isOptStr(data, 'defaultDriverId', 128) &&
+             isOptStr(data, 'photoUri', 600) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidDriver(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.name, 2, 100) &&
+             isValidStr(data.mobile, 6, 20) &&
+             isValidStr(data.licenceNo, 2, 40) &&
+             data.payType in ['MONTHLY', 'PER_TRIP', 'PER_KM', 'DAILY'] &&
+             data.status in ['ACTIVE', 'ON_TRIP', 'ON_LEAVE', 'BOOKED', 'LEFT'] &&
+             isOptStr(data, 'altMobile', 20) &&
+             isOptStr(data, 'photoUri', 600) &&
+             isOptStr(data, 'dob', 20) &&
+             isOptStr(data, 'address', 300) &&
+             isOptStr(data, 'city', 80) &&
+             isOptStr(data, 'state', 80) &&
+             isOptStr(data, 'aadhaarLast4', 8) &&
+             isOptStr(data, 'emergencyContactName', 100) &&
+             isOptStr(data, 'emergencyContactPhone', 20) &&
+             isOptStr(data, 'licenceClass', 30) &&
+             isOptStr(data, 'licenceExpiry', 20) &&
+             isOptStr(data, 'joiningDate', 20) &&
+             isOptInt(data, 'payRatePaise', 0) &&
+             isOptInt(data, 'battaPerDayPaise', 0) &&
+             isOptInt(data, 'openingAdvancePaise', 0) &&
+             isOptStr(data, 'bankUpi', 120) &&
+             isOptStr(data, 'assignedTruckId', 128);
+    }
+
+    function isValidCustomer(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.name, 2, 120) &&
+             isValidStr(data.mobile, 6, 20) &&
+             isOptStr(data, 'company', 120) &&
+             isOptStr(data, 'customerType', 40) &&
+             isOptStr(data, 'altContact', 20) &&
+             isOptStr(data, 'email', 160) &&
+             isOptStr(data, 'address', 300) &&
+             isOptStr(data, 'city', 80) &&
+             isOptStr(data, 'state', 80) &&
+             isOptStr(data, 'gstin', 20) &&
+             isOptStr(data, 'pan', 20) &&
+             isOptInt(data, 'creditDays', 0) &&
+             isOptInt(data, 'creditLimitPaise', 0) &&
+             isOptInt(data, 'openingBalancePaise', 0) &&
+             isOptBool(data, 'openingBalanceOwedByCustomer') &&
+             isOptStr(data, 'defaultRateNotes', 500);
+    }
+
+    function isValidSupplier(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.name, 2, 120) &&
+             data.category in ['FUEL_PUMP', 'GARAGE', 'TYRE_SHOP', 'SPARE_PARTS', 'AGENT', 'OTHER'] &&
+             isOptStr(data, 'mobile', 20) &&
+             isOptStr(data, 'city', 80) &&
+             isOptStr(data, 'gstin', 20) &&
+             isOptInt(data, 'creditDays', 0) &&
+             isOptInt(data, 'openingBalancePaise', 0) &&
+             isOptStr(data, 'bankUpi', 120);
+    }
+
+    function isValidBooking(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.customerId, 1, 128) &&
+             isValidStr(data.fromPlace, 1, 100) &&
+             isValidStr(data.toPlace, 1, 100) &&
+             data.status in ['ENQUIRY', 'CONFIRMED', 'ASSIGNED', 'CONVERTED', 'CANCELLED'] &&
+             isOptStr(data, 'material', 80) &&
+             isOptNum(data, 'weightMt', 0) &&
+             isOptStr(data, 'truckType', 60) &&
+             isOptStr(data, 'pickupDate', 20) &&
+             isOptInt(data, 'quotedFreightPaise', 0) &&
+             isOptStr(data, 'convertedTripId', 128) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidTrip(data) {
+      return hasValidMembership(data) &&
+             data.keys().hasOnly([
+               'ownerUid', 'memberUids', 'tripNo', 'bookingId', 'customerId', 'truckId', 'driverId',
+               'helperName', 'fromPlace', 'toPlace', 'stops', 'distanceKm', 'startDate',
+               'expectedDeliveryDate', 'deliveredAtMillis', 'closedAtMillis', 'startOdometer',
+               'endOdometer', 'material', 'weightMt', 'packages', 'loadingPoint', 'unloadingPoint',
+               'consignorName', 'consignorPhone', 'consigneeName', 'consigneePhone', 'ewayBillNo',
+               'goodsValuePaise', 'loadingPhotoUri', 'freightType', 'freightRatePaise', 'freightQty',
+               'freightAmountPaise', 'loadingChargePaise', 'unloadingChargePaise',
+               'detentionChargePaise', 'otherChargePaise', 'commissionType', 'commissionValue',
+               'agentId', 'agentName', 'customerAdvancePaise', 'driverCashGivenPaise',
+               'driverBattaPerDayPaise', 'tdsPercent', 'shortageQty', 'shortagePaise', 'damageQty',
+               'damagePaise', 'detentionDays', 'podUri', 'receiverName', 'receiverPhone',
+               'closingRemarks', 'status', 'currentStage', 'delayed', 'parentTripId', 'notes',
+               'archived', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidStr(data.tripNo, 2, 40) &&
+             isValidStr(data.customerId, 1, 128) &&
+             isValidStr(data.truckId, 1, 128) &&
+             isValidStr(data.driverId, 1, 128) &&
+             isValidStr(data.fromPlace, 1, 100) &&
+             isValidStr(data.toPlace, 1, 100) &&
+             data.status in ['DRAFT', 'BOOKED', 'RUNNING', 'DELIVERED', 'CLOSED', 'CANCELLED'] &&
+             (!('stops' in data) || (data.stops is list && data.stops.size() <= 15)) &&
+             isOptInt(data, 'distanceKm', 0) &&
+             isOptInt(data, 'startOdometer', 0) &&
+             isOptInt(data, 'endOdometer', 0) &&
+             isOptInt(data, 'freightAmountPaise', 0) &&
+             isOptInt(data, 'detentionChargePaise', 0) &&
+             isOptInt(data, 'shortagePaise', 0) &&
+             isOptInt(data, 'damagePaise', 0) &&
+             isOptBool(data, 'delayed');
+    }
+
+    function isValidFuelEntry(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.truckId, 1, 128) &&
+             isValidStr(data.fuelDate, 4, 30) &&
+             data.approvalStatus in ['APPROVED', 'PENDING', 'REJECTED'] &&
+             isOptStr(data, 'tripId', 128) &&
+             isOptStr(data, 'driverId', 128) &&
+             isOptStr(data, 'supplierId', 128) &&
+             isOptNum(data, 'litres', 0) &&
+             isOptInt(data, 'ratePaise', 0) &&
+             isOptInt(data, 'amountPaise', 0) &&
+             isOptInt(data, 'odometer', 0) &&
+             isOptBool(data, 'fullTank') &&
+             isOptStr(data, 'paymentMode', 30) &&
+             isOptStr(data, 'paidBy', 30) &&
+             isOptStr(data, 'slipUri', 600) &&
+             isOptStr(data, 'rejectionReason', 300) &&
+             isOptNum(data, 'mileageCalc', 0) &&
+             isOptStr(data, 'enteredByRole', 30) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidExpense(data) {
+      return hasValidMembership(data) &&
+             data.scope in ['TRIP', 'TRUCK', 'BUSINESS'] &&
+             isValidStr(data.category, 1, 60) &&
+             isValidStr(data.expDate, 4, 30) &&
+             data.approvalStatus in ['APPROVED', 'PENDING', 'REJECTED'] &&
+             isOptStr(data, 'truckId', 128) &&
+             isOptStr(data, 'tripId', 128) &&
+             isOptStr(data, 'driverId', 128) &&
+             isOptStr(data, 'supplierId', 128) &&
+             isOptInt(data, 'amountPaise', 0) &&
+             isOptStr(data, 'paymentMode', 30) &&
+             isOptStr(data, 'paidBy', 30) &&
+             isOptStr(data, 'billUri', 600) &&
+             isOptStr(data, 'source', 30) &&
+             isOptStr(data, 'sourceRefId', 128) &&
+             isOptStr(data, 'fastagTxnId', 128) &&
+             isOptStr(data, 'rejectionReason', 300) &&
+             isOptStr(data, 'enteredByRole', 30) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidMaintenance(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.truckId, 1, 128) &&
+             isValidStr(data.serviceType, 1, 60) &&
+             isValidStr(data.serviceDate, 4, 30) &&
+             isOptInt(data, 'odometer', 0) &&
+             isOptStr(data, 'supplierId', 128) &&
+             isOptStr(data, 'partsSummary', 500) &&
+             isOptInt(data, 'partsAmountPaise', 0) &&
+             isOptInt(data, 'labourAmountPaise', 0) &&
+             isOptInt(data, 'totalAmountPaise', 0) &&
+             isOptStr(data, 'paymentStatus', 30) &&
+             isOptStr(data, 'billUri', 600) &&
+             isOptInt(data, 'nextDueKm', 0) &&
+             isOptStr(data, 'nextDueDate', 30) &&
+             isOptBool(data, 'inWorkshop') &&
+             isOptStr(data, 'workshopFrom', 30) &&
+             isOptStr(data, 'workshopTo', 30) &&
+             isOptStr(data, 'expenseId', 128) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidTyre(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.truckId, 1, 128) &&
+             isValidStr(data.serialNo, 1, 60) &&
+             data.status in ['RUNNING', 'SPARE', 'RETREADING', 'SCRAPPED'] &&
+             isOptStr(data, 'brand', 60) &&
+             isOptStr(data, 'size', 40) &&
+             isOptStr(data, 'conditionType', 30) &&
+             isOptStr(data, 'position', 40) &&
+             isOptStr(data, 'fittedDate', 30) &&
+             isOptInt(data, 'fittedOdometer', 0) &&
+             isOptInt(data, 'costPaise', 0) &&
+             isOptInt(data, 'retreadCount', 0) &&
+             isOptStr(data, 'supplierId', 128);
+    }
+
+    function isValidServiceSchedule(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.truckId, 1, 128) &&
+             isValidStr(data.item, 1, 100) &&
+             isOptInt(data, 'intervalKm', 0) &&
+             isOptInt(data, 'intervalDays', 0) &&
+             isOptInt(data, 'lastDoneKm', 0) &&
+             isOptStr(data, 'lastDoneDate', 30);
+    }
+
+    function isValidPayment(data) {
+      return hasValidMembership(data) &&
+             data.direction in ['IN', 'OUT'] &&
+             data.partyType in ['CUSTOMER', 'SUPPLIER', 'DRIVER', 'STAFF', 'AGENT'] &&
+             isValidStr(data.partyId, 1, 128) &&
+             isValidStr(data.payDate, 4, 30) &&
+             isValidStr(data.mode, 1, 30) &&
+             isOptInt(data, 'amountPaise', 0) &&
+             isOptStr(data, 'reference', 120) &&
+             isOptStr(data, 'accountId', 128) &&
+             isOptInt(data, 'tdsPaise', 0) &&
+             isOptInt(data, 'otherDeductionPaise', 0) &&
+             isOptStr(data, 'deductionReason', 200) &&
+             isOptStr(data, 'chequeStatus', 30) &&
+             isOptInt(data, 'bounceChargePaise', 0) &&
+             (!('allocations' in data) || (data.allocations is list && data.allocations.size() <= 30)) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidInvoice(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.invoiceNo, 1, 40) &&
+             isValidStr(data.customerId, 1, 128) &&
+             isValidStr(data.invoiceDate, 4, 30) &&
+             data.status in ['UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'] &&
+             (!('tripIds' in data) || (data.tripIds is list && data.tripIds.size() <= 30)) &&
+             isOptStr(data, 'dueDate', 30) &&
+             isOptInt(data, 'subtotalPaise', 0) &&
+             isOptInt(data, 'gstPercent', 0) &&
+             isOptInt(data, 'gstAmountPaise', 0) &&
+             isOptInt(data, 'totalPaise', 0) &&
+             isOptBool(data, 'rcm') &&
+             isOptStr(data, 'terms', 500);
+    }
+
+    function isValidBilty(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.tripId, 1, 128) &&
+             isValidStr(data.lrNo, 1, 40) &&
+             isValidStr(data.lrDate, 4, 30) &&
+             isOptStr(data, 'freightTerms', 40) &&
+             isOptStr(data, 'gstPayer', 40) &&
+             isOptStr(data, 'insuranceDetails', 200) &&
+             isOptStr(data, 'consignorName', 120) &&
+             isOptStr(data, 'consigneeName', 120) &&
+             isOptStr(data, 'fromPlace', 100) &&
+             isOptStr(data, 'toPlace', 100) &&
+             isOptStr(data, 'material', 80) &&
+             isOptNum(data, 'weightMt', 0) &&
+             isOptInt(data, 'packages', 0) &&
+             isOptInt(data, 'freightAmountPaise', 0) &&
+             isOptStr(data, 'trackingToken', 80) &&
+             isOptStr(data, 'remarks', 500);
+    }
+
+    function isValidDriverLedgerEntry(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.driverId, 1, 128) &&
+             isValidStr(data.entryDate, 4, 30) &&
+             data.entryType in ['ADVANCE', 'TRIP_CASH', 'SALARY', 'RECOVERY', 'FINE', 'BATTA'] &&
+             isOptInt(data, 'amountPaise', 0) &&
+             isOptStr(data, 'tripId', 128) &&
+             isOptStr(data, 'paymentId', 128) &&
+             isOptStr(data, 'recoveryPlan', 60) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidAttendance(data) {
+      return hasValidMembership(data) &&
+             data.personType in ['DRIVER', 'STAFF'] &&
+             isValidStr(data.personId, 1, 128) &&
+             isValidStr(data.attDate, 4, 30) &&
+             data.status in ['PRESENT', 'ABSENT', 'HALF', 'ON_TRIP'];
+    }
+
+    function isValidSalary(data) {
+      return hasValidMembership(data) &&
+             data.personType in ['DRIVER', 'STAFF'] &&
+             isValidStr(data.personId, 1, 128) &&
+             isValidStr(data.monthKey, 4, 20) &&
+             data.status in ['UNPAID', 'PARTIAL', 'PAID'] &&
+             isOptInt(data, 'grossPaise', 0) &&
+             isOptInt(data, 'battaPaise', 0) &&
+             isOptInt(data, 'bonusPaise', 0) &&
+             isOptInt(data, 'deductionsPaise', 0) &&
+             isOptInt(data, 'advanceRecoveryPaise', 0) &&
+             isOptInt(data, 'netPayablePaise', -1000000000) &&
+             isOptInt(data, 'paidAmountPaise', 0) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidAccount(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.name, 1, 80) &&
+             data.accountType in ['CASH', 'BANK'] &&
+             isOptStr(data, 'bankName', 80) &&
+             isOptInt(data, 'openingBalancePaise', -1000000000);
+    }
+
+    function isValidAccountEntry(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.accountId, 1, 128) &&
+             isValidStr(data.entryDate, 4, 30) &&
+             data.direction in ['IN', 'OUT'] &&
+             isOptInt(data, 'amountPaise', 0) &&
+             isOptStr(data, 'category', 60) &&
+             isOptStr(data, 'partyName', 120) &&
+             isOptStr(data, 'sourceType', 40) &&
+             isOptStr(data, 'sourceId', 128) &&
+             isOptBool(data, 'transfer') &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidComplianceDoc(data) {
+      return hasValidMembership(data) &&
+             data.ownerType in ['TRUCK', 'DRIVER', 'BUSINESS', 'TRIP'] &&
+             isValidStr(data.ownerRefId, 1, 128) &&
+             isValidStr(data.docType, 1, 60) &&
+             isValidStr(data.expiryDate, 4, 30) &&
+             isOptStr(data, 'docNo', 60) &&
+             isOptStr(data, 'issueDate', 30) &&
+             isOptStr(data, 'fileUri', 600) &&
+             isOptInt(data, 'version', 1) &&
+             isOptInt(data, 'renewalCostPaise', 0) &&
+             isOptStr(data, 'reminderDays', 40);
+    }
+
+    function isValidChallan(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.truckId, 1, 128) &&
+             isValidStr(data.challanNo, 1, 60) &&
+             isValidStr(data.challanDate, 4, 30) &&
+             data.status in ['PENDING', 'PAID', 'DISPUTED'] &&
+             isOptStr(data, 'driverId', 128) &&
+             isOptInt(data, 'amountPaise', 0) &&
+             isOptStr(data, 'borneBy', 20) &&
+             isOptStr(data, 'notes', 500);
+    }
+
+    function isValidStaff(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.name, 2, 100) &&
+             isValidStr(data.mobile, 6, 20) &&
+             data.role in ['OWNER', 'MANAGER', 'ACCOUNTANT', 'DRIVER'] &&
+             data.active is bool &&
+             isOptStr(data, 'email', 160) &&
+             isOptStr(data, 'permissionsJson', 2000) &&
+             isOptStr(data, 'truckAccessJson', 2000);
+    }
+
+    function isValidAuditLog(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.actorUid, 1, 128) &&
+             isValidStr(data.entity, 1, 60) &&
+             isValidStr(data.entityId, 1, 128) &&
+             isValidStr(data.action, 1, 40) &&
+             isOptStr(data, 'actorName', 120) &&
+             isOptStr(data, 'summary', 500);
+    }
+
+    function isValidNotification(data) {
+      return hasValidMembership(data) &&
+             isValidStr(data.notifType, 1, 40) &&
+             isValidStr(data.title, 1, 160) &&
+             data.read is bool &&
+             isOptStr(data, 'body', 500) &&
+             isOptStr(data, 'refType', 40) &&
+             isOptStr(data, 'refId', 128);
+    }
+
+    // --- Collection Match Rules ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && isMember(existing());
+      allow list: if isMember(existing());
+      allow create: if isSignedIn() &&
+                       isValidId(businessId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isValidBusiness(incoming());
+      allow update: if isValidId(businessId) &&
+                       isMember(existing()) &&
+                       immutableBasePreserved() &&
+                       isValidBusiness(incoming());
+      allow delete: if isSignedIn() &&
+                       isValidId(businessId) &&
+                       existing().ownerUid == request.auth.uid;
+
+      match /trucks/{truckId} {
+        allow get: if isValidId(businessId) && isValidId(truckId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(truckId) &&
+                         parentBusinessExists(businessId) && isValidTruck(incoming());
+        allow update: if isValidId(businessId) && isValidId(truckId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidTruck(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(truckId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /drivers/{driverId} {
+        allow get: if isValidId(businessId) && isValidId(driverId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(driverId) &&
+                         parentBusinessExists(businessId) && isValidDriver(incoming());
+        allow update: if isValidId(businessId) && isValidId(driverId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidDriver(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(driverId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /customers/{customerId} {
+        allow get: if isValidId(businessId) && isValidId(customerId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(customerId) &&
+                         parentBusinessExists(businessId) && isValidCustomer(incoming());
+        allow update: if isValidId(businessId) && isValidId(customerId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidCustomer(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(customerId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /suppliers/{supplierId} {
+        allow get: if isValidId(businessId) && isValidId(supplierId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(supplierId) &&
+                         parentBusinessExists(businessId) && isValidSupplier(incoming());
+        allow update: if isValidId(businessId) && isValidId(supplierId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidSupplier(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(supplierId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /bookings/{bookingId} {
+        allow get: if isValidId(businessId) && isValidId(bookingId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(bookingId) &&
+                         parentBusinessExists(businessId) && isValidBooking(incoming());
+        allow update: if isValidId(businessId) && isValidId(bookingId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidBooking(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(bookingId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /trips/{tripId} {
+        allow get: if isValidId(businessId) && isValidId(tripId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(tripId) &&
+                         parentBusinessExists(businessId) && isValidTrip(incoming());
+        allow update: if isValidId(businessId) && isValidId(tripId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidTrip(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(tripId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /fuel_entries/{fuelId} {
+        allow get: if isValidId(businessId) && isValidId(fuelId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(fuelId) &&
+                         parentBusinessExists(businessId) && isValidFuelEntry(incoming());
+        allow update: if isValidId(businessId) && isValidId(fuelId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidFuelEntry(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(fuelId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isValidId(businessId) && isValidId(expenseId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(expenseId) &&
+                         parentBusinessExists(businessId) && isValidExpense(incoming());
+        allow update: if isValidId(businessId) && isValidId(expenseId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidExpense(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(expenseId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /maintenance/{maintId} {
+        allow get: if isValidId(businessId) && isValidId(maintId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(maintId) &&
+                         parentBusinessExists(businessId) && isValidMaintenance(incoming());
+        allow update: if isValidId(businessId) && isValidId(maintId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidMaintenance(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(maintId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /tyres/{tyreId} {
+        allow get: if isValidId(businessId) && isValidId(tyreId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(tyreId) &&
+                         parentBusinessExists(businessId) && isValidTyre(incoming());
+        allow update: if isValidId(businessId) && isValidId(tyreId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidTyre(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(tyreId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /service_schedules/{scheduleId} {
+        allow get: if isValidId(businessId) && isValidId(scheduleId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(scheduleId) &&
+                         parentBusinessExists(businessId) && isValidServiceSchedule(incoming());
+        allow update: if isValidId(businessId) && isValidId(scheduleId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidServiceSchedule(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(scheduleId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isValidId(businessId) && isValidId(paymentId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(paymentId) &&
+                         parentBusinessExists(businessId) && isValidPayment(incoming());
+        allow update: if isValidId(businessId) && isValidId(paymentId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidPayment(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(paymentId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(businessId) && isValidId(invoiceId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(invoiceId) &&
+                         parentBusinessExists(businessId) && isValidInvoice(incoming());
+        allow update: if isValidId(businessId) && isValidId(invoiceId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidInvoice(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(invoiceId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /bilties/{biltyId} {
+        allow get: if isValidId(businessId) && isValidId(biltyId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(biltyId) &&
+                         parentBusinessExists(businessId) && isValidBilty(incoming());
+        allow update: if isValidId(businessId) && isValidId(biltyId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidBilty(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(biltyId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /driver_ledger/{entryId} {
+        allow get: if isValidId(businessId) && isValidId(entryId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(entryId) &&
+                         parentBusinessExists(businessId) && isValidDriverLedgerEntry(incoming());
+        allow update: if isValidId(businessId) && isValidId(entryId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidDriverLedgerEntry(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(entryId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /attendance/{attId} {
+        allow get: if isValidId(businessId) && isValidId(attId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(attId) &&
+                         parentBusinessExists(businessId) && isValidAttendance(incoming());
+        allow update: if isValidId(businessId) && isValidId(attId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidAttendance(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(attId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /salaries/{salaryId} {
+        allow get: if isValidId(businessId) && isValidId(salaryId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(salaryId) &&
+                         parentBusinessExists(businessId) && isValidSalary(incoming());
+        allow update: if isValidId(businessId) && isValidId(salaryId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidSalary(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(salaryId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /accounts/{accountId} {
+        allow get: if isValidId(businessId) && isValidId(accountId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(accountId) &&
+                         parentBusinessExists(businessId) && isValidAccount(incoming());
+        allow update: if isValidId(businessId) && isValidId(accountId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidAccount(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(accountId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /account_entries/{entryId} {
+        allow get: if isValidId(businessId) && isValidId(entryId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(entryId) &&
+                         parentBusinessExists(businessId) && isValidAccountEntry(incoming());
+        allow update: if isValidId(businessId) && isValidId(entryId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidAccountEntry(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(entryId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /documents/{docId} {
+        allow get: if isValidId(businessId) && isValidId(docId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(docId) &&
+                         parentBusinessExists(businessId) && isValidComplianceDoc(incoming());
+        allow update: if isValidId(businessId) && isValidId(docId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidComplianceDoc(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(docId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /challans/{challanId} {
+        allow get: if isValidId(businessId) && isValidId(challanId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(challanId) &&
+                         parentBusinessExists(businessId) && isValidChallan(incoming());
+        allow update: if isValidId(businessId) && isValidId(challanId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidChallan(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(challanId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /staff/{staffId} {
+        allow get: if isValidId(businessId) && isValidId(staffId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(staffId) &&
+                         parentBusinessExists(businessId) && isValidStaff(incoming());
+        allow update: if isValidId(businessId) && isValidId(staffId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidStaff(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(staffId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isValidId(businessId) && isValidId(logId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(logId) &&
+                         parentBusinessExists(businessId) && isValidAuditLog(incoming());
+        allow update, delete: if false;
+      }
+
+      match /notifications/{notifId} {
+        allow get: if isValidId(businessId) && isValidId(notifId) && isMember(existing());
+        allow list: if isValidId(businessId) && isMember(existing());
+        allow create: if isSignedIn() && isValidId(businessId) && isValidId(notifId) &&
+                         parentBusinessExists(businessId) && isValidNotification(incoming());
+        allow update: if isValidId(businessId) && isValidId(notifId) && isMember(existing()) &&
+                         immutableBasePreserved() && isValidNotification(incoming());
+        allow delete: if isSignedIn() && isValidId(businessId) && isValidId(notifId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+    }
+  }
+}
